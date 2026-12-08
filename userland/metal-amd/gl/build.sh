@@ -18,7 +18,7 @@
 #        $OUT/mesa-ios), signed (`oneios-tool ios sign`), checked against out/ios16-tbd (`ios macho-check`)
 #
 # Settings (environment): METAL_AMD_GL_OUT (default out/metal-amd-gl; the guest hook writes beside MESA_BUILD:
-# MESA_BUILD/../gl), IOS_TBD (default out/ios16-tbd of this tree, else of the main checkout), IOS_LD, JOBS.
+# MESA_BUILD/../gl), IOS_TBD, IOS_LD, IOS_MIN, IOS_TARGET and ONEIOS_METAL_TARGET for another iOS image, JOBS.
 # Needs: meson, ninja, bison, flex, llvm-strip, clang, sh and awk (gen-gli.sh, plugin/gen-gld.sh); Mesa's own build
 # needs python3 with mako and pyyaml (Mesa's Python, not this project's). Disk: about 700 MB a Mesa build.
 set -euo pipefail
@@ -27,7 +27,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 OUT=${METAL_AMD_GL_OUT:-$ROOT/out/metal-amd-gl}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN)}
 MESA_PIN=cecc0e9                         # external/mesa-droidvm (docs/references.md): the guest Mesa stage's Mesa
-TARGET_ID="iPhone10,3 20F66"             # K3/K4: the image this bundle is for
+TARGET_ID=${ONEIOS_METAL_TARGET:-"iPhone10,3 20F66"} # the image's product and build; the host checks the build
 TARGET=src/gallium/targets/oneios-gl
 say() { echo "metal-amd-gl: $*"; }
 
@@ -76,18 +76,16 @@ host() {
 # The iOS 16.5 toolchain (K4): scripts/ios/env.sh with the 20F66 stubs, behind wrappers so that meson and ninja get
 # the same compiler every time (userland/metal-amd/air/build.sh's way).
 ios_env() {
-  local main=/home/akshay/Documents/GitHub/OneiOS
-  [ -d "$ROOT/out/ios16-tbd" ] && : "${IOS_TBD:=$ROOT/out/ios16-tbd}" || : "${IOS_TBD:=$main/out/ios16-tbd}"
-  [ -x "$ROOT/out/ios-toolchain/cctools/bin/ld" ] && : "${IOS_LD:=$ROOT/out/ios-toolchain/cctools/bin/ld}" ||
-    : "${IOS_LD:=$main/out/ios-toolchain/cctools/bin/ld}"
-  export IOS_TBD IOS_LD IOS_MIN=16.5 IOS_TARGET=arm64-apple-ios16.5
-  [ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd-gl: no 20F66 stubs at $IOS_TBD (docs/building.md)" >&2; exit 1; }
+  : "${IOS_TBD:=$ROOT/out/ios16-tbd}" "${IOS_LD:=$ROOT/out/ios-toolchain/cctools/bin/ld}"
+  : "${IOS_MIN:=16.5}" "${IOS_TARGET:=arm64-apple-ios$IOS_MIN}"
+  export IOS_TBD IOS_LD IOS_MIN IOS_TARGET
+  [ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd-gl: no $TARGET_ID stubs at $IOS_TBD" >&2; exit 1; }
   . "$ROOT/scripts/ios/env.sh"
-  BIN=$OUT/ios16-bin
+  BIN=$OUT/ios-bin
   mkdir -p "$BIN"
   for t in clang clang++; do
-    printf '#!/bin/sh\nIOS_TBD=%s IOS_LD=%s IOS_MIN=16.5 IOS_TARGET=arm64-apple-ios16.5 exec %s "$@"\n' \
-      "$IOS_TBD" "$IOS_LD" "$ROOT/scripts/ios/ios-$t" > "$BIN/$t"
+    printf '#!/bin/sh\nIOS_TBD=%s IOS_LD=%s IOS_MIN=%s IOS_TARGET=%s exec %s "$@"\n' \
+      "$IOS_TBD" "$IOS_LD" "$IOS_MIN" "$IOS_TARGET" "$ROOT/scripts/ios/ios-$t" > "$BIN/$t"
     chmod +x "$BIN/$t"
   done
 }
@@ -162,7 +160,7 @@ plugin() {
   "$ONEIOS_TOOL" ios sign "$bundle/OneiOSRadeonGL"
   cp "$probe" "$OUT/oneios-gl-probe"
   "$ONEIOS_TOOL" ios sign "$OUT/oneios-gl-probe"
-  "$ONEIOS_TOOL" ios macho-check --arch arm64 --tbd "$IOS_TBD" "$bundle/OneiOSRadeonGL" "$OUT/oneios-gl-probe" |
+  "$ONEIOS_TOOL" ios macho-check --arch "${IOS_TARGET%%-*}" --tbd "$IOS_TBD" "$bundle/OneiOSRadeonGL" "$OUT/oneios-gl-probe" |
     tee "$OUT/OneiOSRadeonGL.check.txt"
   say "bundle $bundle (from $mesa_build), probe $OUT/oneios-gl-probe"
 }
