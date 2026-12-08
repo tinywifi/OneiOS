@@ -284,4 +284,21 @@ diff --git a/src/amd/common/ac_linux_drm.h b/src/amd/common/ac_linux_drm.h
  MESAPROC uintptr_t ac_drm_device_get_cookie(ac_drm_device *dev) TAIL;
  MESAPROC void ac_drm_device_deinitialize(ac_drm_device *dev) TAILV;
  MESAPROC int ac_drm_device_get_fd(ac_drm_device *dev) TAIL;
+diff --git a/src/gallium/drivers/radeonsi/si_pipe.c b/src/gallium/drivers/radeonsi/si_pipe.c
+--- a/src/gallium/drivers/radeonsi/si_pipe.c
++++ b/src/gallium/drivers/radeonsi/si_pipe.c
+@@ -280,7 +280,12 @@ struct pipe_screen *radeonsi_screen_create(int fd, const struct pipe_screen_con
+ #ifdef HAVE_AMDGPU_VIRTIO
+-   if (strcmp(version->name, "virtio_gpu") == 0) {
++   bool is_virtio = strcmp(version->name, "virtio_gpu") == 0;
++#ifdef HAVE_VDRM_DARWIN
++   /* Darwin's vdrm reports the amdgpu UAPI version, but its commands travel over virtio. */
++   is_virtio = true;
++#endif
++   if (is_virtio) {
+       rw = amdgpu_winsys_create(fd, config, radeonsi_screen_create_impl, true);
+    } else if (debug_get_bool_option("AMD_FORCE_VPIPE", false)) {
+       rw = amdgpu_winsys_create(-1, config, radeonsi_screen_create_impl, true);
+    } else
+ #endif
  
