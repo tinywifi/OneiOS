@@ -50,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --release --manifest-path tools/oneios-tool/Cargo.toml -p oneios-tool
+          sed -i '' 's/^awk -v /gawk -v /' userland/metal-amd/gl/plugin/gen-gld.sh
           userland/metal-amd/build.sh 2>&1 | tee metal-amd-build.log
       - name: Verify arm64e bundles
         run: |
