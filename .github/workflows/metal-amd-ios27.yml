@@ -24,7 +24,7 @@ jobs:
           echo 'IOS_MIN=27.0' >> "$GITHUB_ENV"
           echo 'IOS_TARGET=arm64e-apple-ios27.0' >> "$GITHUB_ENV"
           echo 'ONEIOS_METAL_TARGET=iPhone18,2 24A446' >> "$GITHUB_ENV"
-          echo 'METAL_AMD_OUT=out/metal-amd-ios27' >> "$GITHUB_ENV"
+          echo "METAL_AMD_OUT=$PWD/out/metal-amd-ios27" >> "$GITHUB_ENV"
           echo 'JOBS=6' >> "$GITHUB_ENV"
       - name: Install build tools
         timeout-minutes: 20
