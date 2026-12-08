@@ -26,6 +26,13 @@ jobs:
           echo 'ONEIOS_METAL_TARGET=iPhone18,2 24A446' >> "$GITHUB_ENV"
           echo "METAL_AMD_OUT=$PWD/out/metal-amd-ios27" >> "$GITHUB_ENV"
           echo 'JOBS=6' >> "$GITHUB_ENV"
+      - name: Download guest dyld stubs
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          curl -fL --retry 3 -o /tmp/ios27-tbd.tar.gz https://github.com/tinywifi/OneiOS/releases/download/metal-amd-inputs/ios27-tbd.tar.gz
+          tar -xzf /tmp/ios27-tbd.tar.gz -C out
+          echo "IOS_TBD=$PWD/out/ios27-tbd" >> "$GITHUB_ENV"
       - name: Install build tools
         timeout-minutes: 20
         run: |
