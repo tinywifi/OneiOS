@@ -39,7 +39,8 @@ cd "$ROOT"
 HERE=$ROOT/userland/metal-amd
 OUT=${METAL_AMD_OUT:-$ROOT/out/metal-amd}
 EXT=${ONEIOS_EXTERNAL:-$ROOT/external}
-# K4: 20F66 is the iPhone X's build: arm64, its own stubs.
+# Default is the A56's 20F66 build. S24 FE/iOS 27 selects IOS_MIN=27.0 IOS_TARGET=arm64e-apple-ios27.0
+# and IOS_TBD (the 24A446 guest stubs, or the SDK's for compile/link checks).
 export IOS_TBD=${IOS_TBD:-$ROOT/out/ios16-tbd} IOS_MIN=${IOS_MIN:-16.5}
 export IOS_TARGET=${IOS_TARGET:-arm64-apple-ios$IOS_MIN}
 . "$ROOT/scripts/ios/env.sh"
@@ -52,7 +53,7 @@ BUILD=$OUT/build-ios
 DEST=$OUT/ios
 say() { echo "metal-amd: $*"; }
 
-[ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd: no 20F66 stubs in $IOS_TBD (docs/building.md section 9)" >&2; exit 1; }
+[ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd: no stubs for $IOS_TARGET in $IOS_TBD" >&2; exit 1; }
 
 # The patch set's identity: the clone is made again when it changes.
 patch_list() { ls "$HERE"/patches/mesa/*.patch 2>/dev/null | LC_ALL=C sort; }
@@ -150,7 +151,8 @@ mesa() {
   mkdir -p "$DEST"
   install -m 755 "$BUILD/src/gallium/targets/oneios-radeonsi/liboneios_radeonsi.dylib" "$DEST/"
   "$ONEIOS_TOOL" ios sign --identifier com.oneios.radeonsi "$DEST/liboneios_radeonsi.dylib" | tee "$DEST/liboneios_radeonsi.dylib.cdhash"
-  "$ONEIOS_TOOL" ios macho-check --arch arm64 --tbd "$IOS_TBD" "$DEST/liboneios_radeonsi.dylib" | tee "$DEST/liboneios_radeonsi.dylib.check.txt"
+  arch=${IOS_TARGET%%-*}
+  "$ONEIOS_TOOL" ios macho-check --arch "$arch" --tbd "$IOS_TBD" "$DEST/liboneios_radeonsi.dylib" | tee "$DEST/liboneios_radeonsi.dylib.check.txt"
   if [ -x "$HERE/air/build.sh" ]; then
     say "the Metal layer's hook: $HERE/air/build.sh $SRC $BUILD"
     "$HERE/air/build.sh" "$SRC" "$BUILD"
@@ -168,7 +170,8 @@ probe() {
   mkdir -p "$DEST"
   install -m 755 "$BUILD/src/gallium/targets/oneios-radeonsi/oneios-amdgpu-probe" "$DEST/"
   "$ONEIOS_TOOL" ios sign --identifier com.oneios.amdgpu-probe "$DEST/oneios-amdgpu-probe" | tee "$DEST/oneios-amdgpu-probe.cdhash"
-  "$ONEIOS_TOOL" ios macho-check --arch arm64 --tbd "$IOS_TBD" "$DEST/oneios-amdgpu-probe" | tee "$DEST/oneios-amdgpu-probe.check.txt"
+  arch=${IOS_TARGET%%-*}
+  "$ONEIOS_TOOL" ios macho-check --arch "$arch" --tbd "$IOS_TBD" "$DEST/oneios-amdgpu-probe" | tee "$DEST/oneios-amdgpu-probe.check.txt"
 }
 
 record() {
