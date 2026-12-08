@@ -157,7 +157,7 @@ index 13e31a6..9f756a8 100644
 @@ -1471,10 +1497,12 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
     assert(info->drm_major == 3);
     info->is_amdgpu = true;
-+   info->is_virtio = dev->is_virtio;
++   info->is_virtio = ac_drm_device_is_virtio(dev);
  
 -   if (info->drm_minor < 54) {
 +   const uint32_t min_drm_minor = info->is_virtio ? 49 : 54;
@@ -257,4 +257,31 @@ index c488635..26b6e01 100644
 +
     if (addrCreateInput.chipFamily == FAMILY_UNKNOWN)
        return NULL;
+ 
+diff --git a/src/amd/common/ac_linux_drm.c b/src/amd/common/ac_linux_drm.c
+--- a/src/amd/common/ac_linux_drm.c
++++ b/src/amd/common/ac_linux_drm.c
+@@ -75,6 +75,11 @@ struct util_sync_provider *ac_drm_device_get_sync_provider(ac_drm_device *dev)
+    return dev->p;
+ }
+ 
++bool ac_drm_device_is_virtio(ac_drm_device *dev)
++{
++   return dev->is_virtio;
++}
++
+ uintptr_t ac_drm_device_get_cookie(ac_drm_device *dev)
+ {
+    return (uintptr_t) dev->adev;
+diff --git a/src/amd/common/ac_linux_drm.h b/src/amd/common/ac_linux_drm.h
+--- a/src/amd/common/ac_linux_drm.h
++++ b/src/amd/common/ac_linux_drm.h
+@@ -355,6 +355,7 @@ MESAPROC int ac_drm_device_initialize(int fd, bool is_virtio,
+                                   uint32_t *major_version, uint32_t *minor_version,
+                                   ac_drm_device **device_handle) TAIL;
+ MESAPROC struct util_sync_provider *ac_drm_device_get_sync_provider(ac_drm_device *dev) TAILPTR;
++MESAPROC bool ac_drm_device_is_virtio(ac_drm_device *dev) TAIL;
+ MESAPROC uintptr_t ac_drm_device_get_cookie(ac_drm_device *dev) TAIL;
+ MESAPROC void ac_drm_device_deinitialize(ac_drm_device *dev) TAILV;
+ MESAPROC int ac_drm_device_get_fd(ac_drm_device *dev) TAIL;
  
