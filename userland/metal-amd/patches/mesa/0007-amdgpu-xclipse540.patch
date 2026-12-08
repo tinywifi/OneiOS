@@ -154,9 +154,10 @@ index 13e31a6..9f756a8 100644
     info->num_rb = util_bitcount64(info->enabled_rb_mask);
  
     /* On GFX10, only whole WGPs (in units of 2 CUs) can be disabled,
-@@ -1471,10 +1497,11 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
+@@ -1471,10 +1497,12 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
     assert(info->drm_major == 3);
     info->is_amdgpu = true;
++   info->is_virtio = dev->is_virtio;
  
 -   if (info->drm_minor < 54) {
 +   const uint32_t min_drm_minor = info->is_virtio ? 49 : 54;
@@ -169,7 +170,7 @@ index 13e31a6..9f756a8 100644
        return AC_QUERY_GPU_INFO_FAIL;
     }
  
-@@ -1518,23 +1545,26 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
+@@ -1518,23 +1546,26 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
        return AC_QUERY_GPU_INFO_FAIL;
     }
  
@@ -199,7 +200,7 @@ index 13e31a6..9f756a8 100644
        fprintf(stderr, "amdgpu: ac_drm_query_firmware_version(pfp) failed.\n");
        return AC_QUERY_GPU_INFO_FAIL;
     }
-@@ -1579,6 +1609,21 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
+@@ -1579,6 +1610,21 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
     struct drm_amdgpu_memory_info meminfo = {0};
  
     r = ac_drm_query_info(dev, AMDGPU_INFO_MEMORY, sizeof(meminfo), &meminfo);
@@ -221,7 +222,7 @@ index 13e31a6..9f756a8 100644
     if (r) {
        fprintf(stderr, "amdgpu: ac_drm_query_info(memory) failed.\n");
        return AC_QUERY_GPU_INFO_FAIL;
-@@ -1713,12 +1758,16 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
+@@ -1713,12 +1759,16 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
        } else if (info->l3_cache_size_mb) {
           info->attribute_ring_size_per_se = 1400 * 1024;
        } else {
