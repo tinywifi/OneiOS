@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           brew install ninja bison llvm uv
           uv venv --python 3.12 "$RUNNER_TEMP/py"
-          uv pip install --python "$RUNNER_TEMP/py/bin/python" meson mako pyyaml
+          uv pip install --python "$RUNNER_TEMP/py/bin/python" meson mako pyyaml packaging
           echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
       - name: Fetch pinned sources
         timeout-minutes: 30
