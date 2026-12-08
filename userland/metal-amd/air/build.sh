@@ -29,7 +29,7 @@ AMD=$ROOT/userland/metal-amd
 OUT=${METAL_AMD_OUT:-$ROOT/out/metal-amd}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN)}
 MESA_PIN=cecc0e9                         # external/mesa-droidvm (docs/references.md): the guest Mesa stage's Mesa
-TARGET_ID="iPhone10,3 20F66"             # K3/K4: the image this bundle is for (the root tweaks place it only there)
+TARGET_ID=${ONEIOS_METAL_TARGET:-"iPhone10,3 20F66"} # the image's product and build; the host checks the build
 say() { echo "metal-amd: $*"; }
 
 # The AIR sources and the 5xxx patches into a Mesa tree. The sources are copied, not linked, so the tree stays
@@ -86,21 +86,20 @@ host() {
   say "host: $b/src/gallium/targets/air-metal/air_metal_test, $b/src/compiler/air/air2nir"
 }
 
-# The iOS 16.5 toolchain (K4): scripts/ios/env.sh with the 20F66 stubs, behind wrappers so that meson and ninja
-# (which keep no environment of ours) get the same compiler every time.
+# Default is the iOS 16.5 A56 build. Set IOS_TBD, IOS_MIN, IOS_TARGET and ONEIOS_METAL_TARGET for iOS 27.
 ios_env() {
-  local main=/home/akshay/Documents/GitHub/OneiOS
-  [ -d "$ROOT/out/ios16-tbd" ] && : "${IOS_TBD:=$ROOT/out/ios16-tbd}" || : "${IOS_TBD:=$main/out/ios16-tbd}"
-  [ -x "$ROOT/out/ios-toolchain/cctools/bin/ld" ] && : "${IOS_LD:=$ROOT/out/ios-toolchain/cctools/bin/ld}" ||
-    : "${IOS_LD:=$main/out/ios-toolchain/cctools/bin/ld}"
-  export IOS_TBD IOS_LD IOS_MIN=16.5 IOS_TARGET=arm64-apple-ios16.5
-  [ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd: no 20F66 stubs at $IOS_TBD (oneios-tool ios tbds; docs/building.md)" >&2; exit 1; }
+  [ -d "$ROOT/out/ios16-tbd" ] && : "${IOS_TBD:=$ROOT/out/ios16-tbd}"
+  [ -x "$ROOT/out/ios-toolchain/cctools/bin/ld" ] && : "${IOS_LD:=$ROOT/out/ios-toolchain/cctools/bin/ld}"
+  : "${IOS_MIN:=16.5}" "${IOS_TARGET:=arm64-apple-ios$IOS_MIN}" "${IOS_TBD:=$ROOT/out/ios16-tbd}" \
+    "${IOS_LD:=$ROOT/out/ios-toolchain/cctools/bin/ld}"
+  export IOS_TBD IOS_LD IOS_MIN IOS_TARGET
+  [ -f "$IOS_TBD/usr/lib/libSystem.B.tbd" ] || { echo "metal-amd: no $TARGET_ID stubs at $IOS_TBD" >&2; exit 1; }
   . "$ROOT/scripts/ios/env.sh"
-  BIN=$OUT/ios16-bin
+  BIN=$OUT/ios-bin
   mkdir -p "$BIN"
   for t in clang clang++; do
-    printf '#!/bin/sh\nIOS_TBD=%s IOS_LD=%s IOS_MIN=16.5 IOS_TARGET=arm64-apple-ios16.5 exec %s "$@"\n' \
-      "$IOS_TBD" "$IOS_LD" "$ROOT/scripts/ios/ios-$t" > "$BIN/$t"
+    printf '#!/bin/sh\nIOS_TBD=%s IOS_LD=%s IOS_MIN=%s IOS_TARGET=%s exec %s "$@"\n' \
+      "$IOS_TBD" "$IOS_LD" "$IOS_MIN" "$IOS_TARGET" "$ROOT/scripts/ios/ios-$t" > "$BIN/$t"
     chmod +x "$BIN/$t"
   done
 }
@@ -108,7 +107,7 @@ ios_env() {
 mesa_ios() {
   mesa_tree
   ios_env
-  local b=$OUT/mesa-ios cross=$OUT/ios16.cross
+  local b=$OUT/mesa-ios cross=$OUT/ios.cross
   cat > "$cross" <<EOF
 [binaries]
 c = '$BIN/clang'
@@ -161,7 +160,7 @@ plugin() {
   local obj=$OUT/plugin-obj bundle=$OUT/OneiOSRadeonMetal.bundle P=$AMD/plugin
   mkdir -p "$obj"
   # No ARC (Jesvi's driver manages its own references) and -lobjc: most of what it answers is MTLDeviceSPI,
-  # whose header no SDK has. Linked against Metal's private _OBJC_CLASS_$__MTLDevice, which the 20F66 stubs export.
+  # whose private _MTLDevice is exported by the guest's iOS stubs.
   "$BIN/clang" -O2 -g -fno-objc-arc -Wall -Wno-unused-function -Wno-deprecated-declarations \
     -Wno-unguarded-availability-new -bundle \
     -framework Foundation -framework IOKit -framework Metal -framework IOSurface -lobjc \
@@ -170,6 +169,7 @@ plugin() {
   mkdir -p "$bundle"
   cp "$P/metal_plugin.plist" "$bundle/Info.plist"
   cp "$obj/OneiOSRadeonMetal" "$bundle/OneiOSRadeonMetal"
+  arch=${IOS_TARGET%%-*}
   llvm-strip -x -o "$bundle/libOneiOSRadeonAir.dylib" "$lib"
   echo "$TARGET_ID" > "$bundle/oneios-target"
   for m in OneiOSRadeonMetal libOneiOSRadeonAir.dylib; do
@@ -180,7 +180,7 @@ plugin() {
   "$BIN/clang" -O2 -fno-objc-arc -framework Foundation -framework IOKit -framework Metal -framework MetalFX -lobjc \
     -o "$OUT/metal_caps" "$P/metal_caps.m"
   "$ONEIOS_TOOL" ios sign "$OUT/metal_caps"
-  "$ONEIOS_TOOL" ios macho-check --arch arm64 --tbd "$IOS_TBD" --local "$bundle/libOneiOSRadeonAir.dylib" \
+  "$ONEIOS_TOOL" ios macho-check --arch "$arch" --tbd "$IOS_TBD" --local "$bundle/libOneiOSRadeonAir.dylib" \
     "$bundle/OneiOSRadeonMetal" "$bundle/libOneiOSRadeonAir.dylib" | tee "$OUT/OneiOSRadeonMetal.check.txt"
   say "bundle $bundle (libOneiOSRadeonAir.dylib from $mesa_build)"
   addon
