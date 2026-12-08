@@ -52,6 +52,12 @@ jobs:
           cargo build --release --manifest-path tools/oneios-tool/Cargo.toml -p oneios-tool
           sed -i '' 's/^awk -v /gawk -v /' userland/metal-amd/gl/plugin/gen-gld.sh
           userland/metal-amd/build.sh 2>&1 | tee metal-amd-build.log
+      - name: Record bundle architectures and hashes
+        run: |
+          set -euo pipefail
+          tool=tools/oneios-tool/target/release/oneios-tool
+          "$tool" ios bundle-record . out/metal-amd-ios27/OneiOSRadeonMetal.bundle out/metal-amd-ios27/OneiOSRadeonMetal.build.json 'iPhone18,2 24A446' mesa-droidvm=cecc0e96d7193c72356a31abb0cc589e4fc0415e Jesvi-iOS=a13e4060dbc81b9db54f4688efbd51e695998420
+          "$tool" ios bundle-record . out/metal-amd-ios27/gl/OneiOSRadeonGL.bundle out/metal-amd-ios27/gl/OneiOSRadeonGL.build.json 'iPhone18,2 24A446' mesa-droidvm=cecc0e96d7193c72356a31abb0cc589e4fc0415e iOSPlus10=146e889430bab755329dde7104cc0fa002f44bfb
       - name: Verify arm64e bundles
         run: |
           set -euo pipefail
