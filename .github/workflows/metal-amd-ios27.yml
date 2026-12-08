@@ -21,6 +21,7 @@ jobs:
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
           echo "IOS_SDK=$sdk" >> "$GITHUB_ENV"
           echo "IOS_TBD=$sdk" >> "$GITHUB_ENV"
+          echo "IOS_LD=$(xcrun --sdk iphoneos --find ld)" >> "$GITHUB_ENV"
           echo 'IOS_MIN=27.0' >> "$GITHUB_ENV"
           echo 'IOS_TARGET=arm64e-apple-ios27.0' >> "$GITHUB_ENV"
           echo 'ONEIOS_METAL_TARGET=iPhone18,2 24A446' >> "$GITHUB_ENV"
