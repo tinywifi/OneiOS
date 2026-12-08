@@ -52,6 +52,7 @@ jobs:
           cargo build --release --manifest-path tools/oneios-tool/Cargo.toml -p oneios-tool
           sed -i '' 's/^awk -v /gawk -v /' userland/metal-amd/gl/plugin/gen-gld.sh
           userland/metal-amd/build.sh 2>&1 | tee metal-amd-build.log
+          userland/metal-amd/air/build.sh plugin "$METAL_AMD_OUT/build-ios" 2>&1 | tee -a metal-amd-build.log
       - name: Record bundle architectures and hashes
         run: |
           set -euo pipefail
