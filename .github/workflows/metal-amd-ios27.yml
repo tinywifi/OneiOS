@@ -54,6 +54,7 @@ jobs:
           sed -i '' 's/^awk -v /gawk -v /' userland/metal-amd/gl/plugin/gen-gld.sh
           userland/metal-amd/build.sh 2>&1 | tee metal-amd-build.log
           userland/metal-amd/air/build.sh plugin "$METAL_AMD_OUT/build-ios" 2>&1 | tee -a metal-amd-build.log
+          tools/oneios-tool/target/release/oneios-tool ios addon "$METAL_AMD_OUT/OneiOSRadeonMetal.gpuaddon" --metal "$METAL_AMD_OUT/OneiOSRadeonMetal.bundle" --gl "$METAL_AMD_OUT/gl/OneiOSRadeonGL.bundle"
       - name: Record bundle architectures and hashes
         run: |
           set -euo pipefail
