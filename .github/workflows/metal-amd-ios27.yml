@@ -37,8 +37,8 @@ jobs:
         timeout-minutes: 20
         run: |
           set -euo pipefail
-          brew install ninja bison llvm uv
-          echo "PATH=/opt/homebrew/opt/bison/bin:$PATH" >> "$GITHUB_ENV"
+          brew install ninja bison gawk llvm uv
+          echo "PATH=/opt/homebrew/opt/gawk/bin:/opt/homebrew/opt/bison/bin:$PATH" >> "$GITHUB_ENV"
           uv venv --python 3.12 "$RUNNER_TEMP/py"
           uv pip install --python "$RUNNER_TEMP/py/bin/python" meson mako pyyaml packaging
           echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
