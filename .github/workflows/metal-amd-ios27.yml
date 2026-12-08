@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           brew install ninja bison llvm uv
-          echo "/opt/homebrew/opt/bison/bin:$PATH" >> "$GITHUB_ENV"
+          echo "PATH=/opt/homebrew/opt/bison/bin:$PATH" >> "$GITHUB_ENV"
           uv venv --python 3.12 "$RUNNER_TEMP/py"
           uv pip install --python "$RUNNER_TEMP/py/bin/python" meson mako pyyaml packaging
           echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
