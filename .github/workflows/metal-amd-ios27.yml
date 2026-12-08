@@ -1,0 +1,70 @@
+name: metal-amd-ios27
+on:
+  workflow_dispatch:
+    inputs: {}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Restore executable bits
+        run: git grep -zIl -e '^#!' | xargs -0 -r chmod +x
+      - name: Select Xcode and iOS 27 SDK
+        run: |
+          set -euo pipefail
+          pick=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$pick/Contents/Developer"
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "IOS_SDK=$sdk" >> "$GITHUB_ENV"
+          echo "IOS_TBD=$sdk" >> "$GITHUB_ENV"
+          echo 'IOS_MIN=27.0' >> "$GITHUB_ENV"
+          echo 'IOS_TARGET=arm64e-apple-ios27.0' >> "$GITHUB_ENV"
+          echo 'ONEIOS_METAL_TARGET=iPhone18,2 24A446' >> "$GITHUB_ENV"
+          echo 'METAL_AMD_OUT=out/metal-amd-ios27' >> "$GITHUB_ENV"
+          echo 'JOBS=6' >> "$GITHUB_ENV"
+      - name: Install build tools
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          brew install ninja bison llvm uv
+          uv venv --python 3.12 "$RUNNER_TEMP/py"
+          uv pip install --python "$RUNNER_TEMP/py/bin/python" meson mako pyyaml
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned sources
+        timeout-minutes: 30
+        run: scripts/setup/get-references.sh mesa-droidvm
+      - name: Build Radeon Metal and OpenGL ES for arm64e iOS 27
+        timeout-minutes: 90
+        run: |
+          set -euo pipefail
+          cargo build --release --manifest-path tools/oneios-tool/Cargo.toml -p oneios-tool
+          userland/metal-amd/build.sh 2>&1 | tee metal-amd-build.log
+      - name: Verify arm64e bundles
+        run: |
+          set -euo pipefail
+          grep -F '"target": "iPhone18,2 24A446"' out/metal-amd-ios27/OneiOSRadeonMetal.build.json
+          grep -F '"arch": "arm64e"' out/metal-amd-ios27/OneiOSRadeonMetal.build.json
+          grep -F '"target": "iPhone18,2 24A446"' out/metal-amd-ios27/gl/OneiOSRadeonGL.build.json
+          grep -F '"arch": "arm64e"' out/metal-amd-ios27/gl/OneiOSRadeonGL.build.json
+          test -s out/metal-amd-ios27/OneiOSRadeonMetal.gpuaddon
+          test -s out/metal-amd-ios27/OneiOSRadeonMetal.gpuaddon.cdhashes
+      - name: Upload bundles
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: RadeonMetal-iOS27-arm64e
+          retention-days: 14
+          path: |
+            out/metal-amd-ios27/OneiOSRadeonMetal.bundle
+            out/metal-amd-ios27/OneiOSRadeonMetal.gpuaddon
+            out/metal-amd-ios27/OneiOSRadeonMetal.gpuaddon.cdhashes
+            out/metal-amd-ios27/OneiOSRadeonMetal.build.json
+            out/metal-amd-ios27/OneiOSRadeonMetal.check.txt
+            out/metal-amd-ios27/gl/OneiOSRadeonGL.bundle
+            out/metal-amd-ios27/gl/OneiOSRadeonGL.build.json
+            out/metal-amd-ios27/gl/OneiOSRadeonGL.check.txt
+            out/metal-amd-ios27/metal_caps
+            metal-amd-build.log
